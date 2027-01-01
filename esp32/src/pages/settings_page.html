@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 | Settings page</title>
+    <style>
+        #notification-bar {
+            &.hide {
+                display: none;
+            }
+
+            &.error {
+                color: #c75555;
+            }
+        }
+        .form-row {
+            margin-bottom: 20px;
+        }
+        /* TODO: maybe one day I will make it looks better */
+    </style>
+</head>
+<body>
+    <div>
+        <div id="notification-bar" class="hide"></div>
+        <h2>Wifi settings</h2>
+        <form id="wifi-settings">
+            <div class="form-row">
+                <input type="text" name="ssid" required maxlength="32">
+            </div>
+            <div class="form-row">
+                <input type="password" name="password" required minlength="8" maxlength="63">
+            </div>
+            <div class="form-row">
+                <button type="submit">Save settings</button>
+            </div>
+        </form>
+        <div>
+            <h3>Current WIFI SSID: <span id="ssid-saved"></span></h3>
+            <div>Rssi: <span id="rssi"></span></div>
+            <div>Current BME freq: <span id="bme-freq"></span> Hz</div>
+        </div>
+        <hr>
+        <h2>Sensor settings</h2>
+        <form id="sensor-settings">
+            <div class="form-row">
+                <input type="number" name="bme_freq" required max="10" min="1">
+            </div>
+            <div class="form-row">
+                <button type="submit">Save settings</button>
+            </div>
+        </form>
+    </div>
+</body>
+
+<script>
+    const wifiForm = document.getElementById('wifi-settings');
+    const sensorSettingsForm = document.getElementById('sensor-settings');
+    const notificationBar = document.getElementById('notification-bar');
+    const ssidSaved = document.getElementById('ssid-saved');
+    const rssi = document.getElementById('rssi');
+    const bmeFreq = document.getElementById('bme-freq');
+    let notificationTimeoutId;
+
+    function showNotification(message, { isError } = {}) {
+        clearTimeout(notificationTimeoutId);
+
+        notificationBar.innerHTML = message;
+        notificationBar.classList.remove('hide');
+        if (isError) {
+            notificationBar.classList.add('error');
+        }
+
+        notificationTimeoutId = setTimeout(() => {
+            notificationBar.classList.add('hide');
+            notificationBar.innerHTML = '';
+            notificationBar.classList.remove('error');
+        }, 2000);
+    }
+
+    wifiForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        const data = Object.fromEntries(formData);
+
+        try {
+            const res = await fetch('/settings/wifi', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+
+            if (!res.ok) {
+                const { message } = await res.json();
+                throw new Error(message);
+            }
+
+            showNotification('Wifi settings saved!');
+        } catch (err) {
+            console.log(err);
+            showNotification(`Wifi settings save failed: ${err.message}!`, { isError: true });
+        }
+    });
+
+    sensorSettingsForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        const data = { bme_freq: Number(formData.get('bme_freq')) };
+
+        try {
+            const res = await fetch('/settings/sensor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+
+            if (!res.ok) {
+                const { message } = await res.json();
+                throw new Error(message);
+            }
+
+            showNotification('Sensor settings saved!');
+        } catch (err) {
+            console.log(err);
+            showNotification(`Sensor settings save failed: ${err.message}!`, { isError: true });
+        }
+    });
+
+    async function getSettings() {
+        const res = await fetch('/settings/all', {
+            method: 'GET',
+        });
+
+        if (!res.ok) {
+            return;
+        }
+
+        const { wifi, sensors } = await res.json();
+        ssidSaved.innerHTML = wifi.ssid;
+        rssi.innerHTML = wifi.rssi;
+        bmeFreq.innerHTML = sensors.bme_freq;
+    }
+
+    getSettings();
+</script>
+</html>
