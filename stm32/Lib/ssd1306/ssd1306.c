@@ -592,3 +592,19 @@ void ssd1306_SetDisplayOn(const uint8_t on) {
 uint8_t ssd1306_GetDisplayOn() {
     return SSD1306.DisplayOn;
 }
+
+void ssd1306_UpdateScreenDMA(void) {
+	ssd1306_WriteCommand(0x21);
+	ssd1306_WriteCommand(0);
+	ssd1306_WriteCommand(SSD1306_WIDTH - 1);
+	ssd1306_WriteCommand(0x22);
+	ssd1306_WriteCommand(0);
+	ssd1306_WriteCommand(SSD1306_HEIGHT / 8 - 1);
+
+	HAL_I2C_Mem_Write_DMA(&SSD1306_I2C_PORT, SSD1306_I2C_ADDR, 0x40, 1,
+			SSD1306_Buffer, sizeof(SSD1306_Buffer));
+}
+
+uint8_t ssd1306_IsBusy(void) {
+	return HAL_I2C_GetState(&SSD1306_I2C_PORT) != HAL_I2C_STATE_READY;
+}
